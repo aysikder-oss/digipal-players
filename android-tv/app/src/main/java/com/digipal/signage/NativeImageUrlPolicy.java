@@ -7,12 +7,13 @@ import java.util.regex.Pattern;
 /**
  * URL admission only; successful download is not proof that Glide decoded/drew an image.
  * Digipal's upload IDs are opaque UUIDs, NOT filenames with raster extensions.
+ * Flattened Canva pages append a zero-based page index (0 through 19).
  */
 final class NativeImageUrlPolicy {
     private static final String UUID =
             "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
     private static final Pattern UPLOADED_OBJECT = Pattern.compile(
-            "/replit-objstore-" + UUID + "/\\.private/uploads/" + UUID);
+            "/replit-objstore-" + UUID + "/\\.private/uploads/" + UUID + "(?:-(?:[0-9]|1[0-9]))?");
 
     private NativeImageUrlPolicy() {}
 
@@ -27,8 +28,9 @@ final class NativeImageUrlPolicy {
         }
         if ((lower.startsWith("http://") || lower.startsWith("https://"))
                 && !lower.contains("/objects/")) {
-            // These are the signed form of our existing /objects/uploads/<UUID>
-            // images. Do not broaden this to every GCS URL, arbitrary extensionless
+            // These are the signed form of our /objects/uploads/<UUID> images,
+            // including Canva's <UUID>-<page index> images. Do not broaden this
+            // to every GCS URL, arbitrary extensionless
             // external URL, or appassets URL (which only a WebView can intercept).
             if (isUploadedObject(url)) return false;
             int slash = lower.lastIndexOf('/');
