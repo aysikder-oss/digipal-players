@@ -24,8 +24,51 @@ public class NativeImageUrlPolicyTest {
         }
     }
 
+    @Test public void numberedCanvaPagesAreAdmittedBeforeAndAfterUrlRefresh() {
+        // Canva stores up to 20 flattened pages as <publication UUID>-<zero-based index>.
+        for (int page = 0; page < 20; page++) {
+            String image = UPLOAD + "-" + page;
+            assertFalse(image, NativeImageUrlPolicy.isUnsafe(image));
+            assertFalse(image, NativeImageUrlPolicy.isUnsafe(image + "?X-Goog-Signature=first"));
+            assertFalse(image, NativeImageUrlPolicy.isUnsafe(image + "?X-Goog-Signature=second"));
+        }
+    }
+
+    @Test public void numberedCanvaPagesRemainAdmittedAcrossPlaylistCycles() {
+        for (int cycle = 0; cycle < 100; cycle++) {
+            assertFalse(NativeImageUrlPolicy.isUnsafe(UPLOAD + "-0"));
+            assertFalse(NativeImageUrlPolicy.isUnsafe(UPLOAD + "-1"));
+        }
+    }
+
+    @Test public void malformedAndOutOfRangePageSuffixesStayRejected() {
+        for (String suffix : new String[]{"-", "--1", "-00", "-01", "-20", "-100",
+                "-1-extra", "-1/extra", "-1.svg", "-1.mp4", "-%30", "-１"}) {
+            assertTrue(suffix, NativeImageUrlPolicy.isUnsafe(UPLOAD + suffix));
+        }
+    }
+
+    @Test public void numberedPagesDoNotBypassTrustedStorageChecks() {
+        String image = UPLOAD + "-0";
+        for (String untrusted : new String[]{
+                image.replace("https:", "http:"),
+                image.replace("storage.googleapis.com", "storage.googleapis.com.evil.test"),
+                image.replace("storage.googleapis.com", "evil.test"),
+                image.replace("storage.googleapis.com", "user@storage.googleapis.com"),
+                image.replace("storage.googleapis.com", "storage.googleapis.com:444"),
+                image.replace("/.private/", "/%2eprivate/"),
+                image.replace("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "not-an-upload"),
+                image.replace("11111111-2222-3333-4444-555555555555", "not-a-bucket"),
+                image + "#fragment"}) {
+            assertTrue(untrusted, NativeImageUrlPolicy.isUnsafe(untrusted));
+        }
+        assertTrue(NativeImageUrlPolicy.isUnsafe("https://cdn.example.test/page-0"));
+        assertTrue(NativeImageUrlPolicy.isUnsafe("https://storage.googleapis.com/other-bucket/page-0"));
+    }
+
     @Test public void canonicalAndOfflineNativeSourcesRemainSupported() {
         assertFalse(NativeImageUrlPolicy.isUnsafe("/objects/uploads/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"));
+        assertFalse(NativeImageUrlPolicy.isUnsafe("/objects/uploads/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee-0"));
         assertFalse(NativeImageUrlPolicy.isUnsafe("file:///data/user/0/player/files/media/opaque-cache-key"));
         assertFalse(NativeImageUrlPolicy.isUnsafe("content://player/media/photo"));
     }
