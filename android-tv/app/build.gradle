@@ -197,7 +197,7 @@ tasks.register('verifyProductionArtifacts', Exec) {
     dependsOn 'packageRelease', 'bundleRelease'
     commandLine 'python3', '../../android-offline-core/scripts/verify-release.py',
             '--project', '..', '--package', 'com.digipal.signage',
-            '--version', '4.0.4', '--code', '148',
+            '--version', '4.0.5-canva-rc1', '--code', '149',
             '--certificate', '2055618e3581a00144510e3a94b2a8e9265b66213f22a9e6c7e43ef75516c87f'
 }
 tasks.matching { it.name == 'assembleRelease' }.configureEach {
